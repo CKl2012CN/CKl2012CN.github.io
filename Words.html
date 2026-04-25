@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>提词器 Teleprompter</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui, sans-serif;}
+body{margin:0;background:#111;color:#fff;padding:20px;}
+.container{max-width:1000px;margin:0 auto;}
+.row{display:flex;gap:10px;margin-bottom:15px;align-items:center;flex-wrap:wrap;}
+textarea{width:100%;height:120px;padding:10px;font-size:16px;background:#222;color:#fff;border:1px solid #444;border-radius:6px;resize:vertical;}
+button{padding:8px 12px;font-size:15px;border:none;border-radius:6px;cursor:pointer;background:#007bff;color:white;}
+button:active{background:#0056b3;}
+input[type="range"]{flex:1;min-width:160px;}
+.prompter{width:100%;height:60vh;background:#000;border-radius:8px;overflow:hidden;position:relative;border:2px solid #333;}
+.text{position:absolute;top:0;left:0;width:100%;padding:40px 20px;line-height:1.8;white-space:pre-wrap;word-break:break-all;}
+.label{margin-left:4px;white-space:nowrap;}
+.color-input{width:60px;height:32px;padding:0;border:none;cursor:pointer;}
+.lang-select{padding:8px;border-radius:6px;background:#222;color:white;border:1px solid #444;}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="row">
+    <select id="langSwitch" class="lang-select">
+      <option value="zh">中文</option>
+      <option value="en">English</option>
+    </select>
+  </div>
+
+  <textarea id="content" placeholder="请输入台词 / Enter text here..."></textarea>
+
+  <div class="row">
+    <button id="btnStart">开始 / Start</button>
+    <button id="btnPause">暂停 / Pause</button>
+    <button id="btnReset">重置 / Reset</button>
+  </div>
+
+  <div class="row">
+    <span id="speedLabel">速度 / Speed:</span>
+    <input type="range" id="speed" min="1" max="20" value="8">
+    <span class="label" id="speedVal">8</span>
+  </div>
+
+  <div class="row">
+    <span id="sizeLabel">字体大小 / Size:</span>
+    <input type="range" id="fontSize" min="20" max="80" value="32">
+    <span class="label" id="sizeVal">32px</span>
+  </div>
+
+  <div class="row">
+    <span id="textColorLabel">文字颜色 / Text:</span>
+    <input type="color" id="textColor" class="color-input" value="#ffffff">
+    
+    <span id="bgColorLabel">背景色 / BG:</span>
+    <input type="color" id="bgColor" class="color-input" value="#000000">
+  </div>
+
+  <div class="prompter" id="prompterBg">
+    <div class="text" id="scrollText"></div>
+  </div>
+</div>
+
+<script>
+const textEl = document.getElementById('scrollText');
+const contentEl = document.getElementById('content');
+const speedEl = document.getElementById('speed');
+const speedValEl = document.getElementById('speedVal');
+const fontSizeEl = document.getElementById('fontSize');
+const sizeValEl = document.getElementById('sizeVal');
+const textColorEl = document.getElementById('textColor');
+const bgColorEl = document.getElementById('bgColor');
+const prompterBgEl = document.getElementById('prompterBg');
+const langEl = document.getElementById('langSwitch');
+
+const btnStart = document.getElementById('btnStart');
+const btnPause = document.getElementById('btnPause');
+const btnReset = document.getElementById('btnReset');
+
+const speedLabel = document.getElementById('speedLabel');
+const sizeLabel = document.getElementById('sizeLabel');
+const textColorLabel = document.getElementById('textColorLabel');
+const bgColorLabel = document.getElementById('bgColorLabel');
+
+let running = false;
+let topPos = 0;
+let anim = null;
+
+// 语言切换
+langEl.addEventListener('change', () => {
+  const lang = langEl.value;
+  if (lang === 'zh') {
+    btnStart.textContent = '开始';
+    btnPause.textContent = '暂停';
+    btnReset.textContent = '重置';
+    speedLabel.textContent = '速度:';
+    sizeLabel.textContent = '字体大小:';
+    textColorLabel.textContent = '文字颜色:';
+    bgColorLabel.textContent = '背景色:';
+    contentEl.placeholder = '请输入台词';
+  } else {
+    btnStart.textContent = 'Start';
+    btnPause.textContent = 'Pause';
+    btnReset.textContent = 'Reset';
+    speedLabel.textContent = 'Speed:';
+    sizeLabel.textContent = 'Size:';
+    textColorLabel.textContent = 'Text:';
+    bgColorLabel.textContent = 'BG:';
+    contentEl.placeholder = 'Enter text here...';
+  }
+});
+
+// 速度
+speedEl.addEventListener('input', () => {
+  speedValEl.textContent = speedEl.value;
+});
+
+// 字体大小
+fontSizeEl.addEventListener('input', () => {
+  const s = fontSizeEl.value + 'px';
+  sizeValEl.textContent = s;
+  textEl.style.fontSize = s;
+});
+
+// 颜色
+textColorEl.addEventListener('input', () => {
+  textEl.style.color = textColorEl.value;
+});
+bgColorEl.addEventListener('input', () => {
+  prompterBgEl.style.backgroundColor = bgColorEl.value;
+});
+
+function updateText() {
+  textEl.textContent = contentEl.value || '...';
+}
+
+function start() {
+  if (running) return;
+  running = true;
+  updateText();
+  anim = requestAnimationFrame(scroll);
+}
+
+function scroll() {
+  if (!running) return;
+  topPos -= speedEl.valueAsNumber / 4;
+  textEl.style.transform = `translateY(${topPos}px)`;
+  anim = requestAnimationFrame(scroll);
+}
+
+function pause() {
+  running = false;
+  cancelAnimationFrame(anim);
+}
+
+function reset() {
+  pause();
+  topPos = 0;
+  textEl.style.transform = `translateY(0)`;
+}
+
+btnStart.onclick = start;
+btnPause.onclick = pause;
+btnReset.onclick = reset;
+
+// 初始样式
+textEl.style.fontSize = fontSizeEl.value + 'px';
+textEl.style.color = textColorEl.value;
+prompterBgEl.style.backgroundColor = bgColorEl.value;
+updateText();
+</script>
+</body>
+</html>
